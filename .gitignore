@@ -1,0 +1,7 @@
+.env
+recordings/*
+!recordings/.gitkeep
+.DS_Store
+*.swp
+.idea/
+.vscode/

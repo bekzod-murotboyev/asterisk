@@ -1,0 +1,8 @@
+[asterisk]
+Description = Asterisk call center database
+Driver      = PostgreSQL Unicode
+Servername  = postgres
+Port        = 5432
+Database    = ${POSTGRES_DB}
+Username    = ${POSTGRES_USER}
+Password    = ${POSTGRES_PASSWORD}

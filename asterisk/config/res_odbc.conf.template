@@ -1,0 +1,8 @@
+[asterisk]
+enabled => yes
+dsn => asterisk
+username => ${POSTGRES_USER}
+password => ${POSTGRES_PASSWORD}
+pre-connect => yes
+max_connections => 5
+sanitysql => select 1

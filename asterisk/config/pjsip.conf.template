@@ -1,0 +1,85 @@
+; Rendered by entrypoint.sh with values from .env
+;
+; On Docker Desktop (macOS) every client reaches Asterisk through Docker's NAT,
+; so we always advertise HOST_IP in SIP/SDP (no local_net) for two-way audio.
+
+[global]
+type = global
+user_agent = Asterisk-CallCenter
+endpoint_identifier_order = username,ip,anonymous
+
+[transport-udp]
+type = transport
+protocol = udp
+bind = 0.0.0.0:5060
+external_media_address = ${HOST_IP}
+external_signaling_address = ${HOST_IP}
+
+[transport-tcp]
+type = transport
+protocol = tcp
+bind = 0.0.0.0:5060
+external_media_address = ${HOST_IP}
+external_signaling_address = ${HOST_IP}
+
+; ---------- Templates ----------
+[endpoint-base](!)
+type = endpoint
+context = from-internal
+disallow = all
+allow = ulaw,alaw,gsm
+direct_media = no
+rtp_symmetric = yes
+force_rport = yes
+rewrite_contact = yes
+dtmf_mode = rfc4733
+language = en
+device_state_busy_at = 1
+
+[auth-base](!)
+type = auth
+auth_type = userpass
+
+[aor-base](!)
+type = aor
+max_contacts = 1
+remove_existing = yes
+qualify_frequency = 30
+
+; ---------- Agents ----------
+[1001](endpoint-base)
+auth = 1001
+aors = 1001
+callerid = "Agent 1001" <1001>
+[1001](auth-base)
+username = 1001
+password = ${SIP_PASSWORD_1001}
+[1001](aor-base)
+
+[1002](endpoint-base)
+auth = 1002
+aors = 1002
+callerid = "Agent 1002" <1002>
+[1002](auth-base)
+username = 1002
+password = ${SIP_PASSWORD_1002}
+[1002](aor-base)
+
+[1003](endpoint-base)
+auth = 1003
+aors = 1003
+callerid = "Agent 1003" <1003>
+[1003](auth-base)
+username = 1003
+password = ${SIP_PASSWORD_1003}
+[1003](aor-base)
+
+; ---------- Test caller ----------
+[2001](endpoint-base)
+auth = 2001
+aors = 2001
+callerid = "Test Caller" <2001>
+[2001](auth-base)
+username = 2001
+password = ${SIP_PASSWORD_2001}
+[2001](aor-base)

@@ -1,0 +1,112 @@
+# Local Asterisk Call Center (Docker Compose)
+
+Asterisk 20 LTS + PostgreSQL 16 running in Docker. You get an IVR, two ACD queues, agent login and pause codes, automatic call recording, and SQL-queryable CDR and queue logs. Built natively for Apple Silicon (also works on amd64).
+
+## Quick start
+
+```bash
+cp .env.example .env              # then set HOST_IP to your Mac's LAN IP
+ipconfig getifaddr en0            # shows your LAN IP
+docker compose up -d --build
+docker compose logs -f asterisk   # live Asterisk console output
+```
+
+> If your machine only has the standalone binary, use `docker-compose` instead of `docker compose`.
+> If `HOST_IP` changes (for example, you join a new Wi-Fi network), update `.env` and run `docker compose up -d`.
+
+## Extensions & feature codes
+
+| Number | What |
+|---|---|
+| 1001, 1002, 1003 | Agents (SIP accounts) |
+| 2001 | Test caller (SIP account) |
+| 5000 | Inbound IVR: press **1** for Sales, **2** for Support |
+| 6001 / 6002 | Sales / Support queue (direct) |
+| `*43` | Echo test (check two-way audio) |
+| `*45` | Agent login/logout toggle: **both** queues |
+| `*451` / `*452` | Login/logout toggle: sales only / support only |
+| `*46` | Pause/unpause toggle (all queues) |
+
+Queues use the `rrmemory` strategy with a 20 s ring timeout, 10 s wrap-up, and Music on Hold. Dynamic members persist across restarts.
+
+## Softphone setup (Zoiper, Linphone, MicroSIP, Groundwire…)
+
+| Field | Value |
+|---|---|
+| Domain / Server | `HOST_IP` (e.g. `100.68.1.149`), port `5060` |
+| Username / Auth ID | `1001` (or 1002, 1003, 2001) |
+| Password | `SIP_PASSWORD_xxxx` from `.env` |
+| Transport | UDP (TCP also available) |
+| Codecs | G.711 µ-law / A-law |
+
+**Try it:** register `1001` and `2001`. From `1001`, dial `*43` (echo), then `*45` (log in). From `2001`, dial `5000` and press `1`. `1001` rings.
+
+## Call recordings
+
+Calls through the queues (and direct internal calls) are recorded with MixMonitor, starting when the call is bridged:
+
+```
+recordings/YYYY/MM/DD/<queue|internal>-HHMMSS-<callerid>-<uniqueid>.wav
+```
+
+The relative path is saved in `cdr.recordingfile`.
+
+## Custom IVR greeting
+
+Put `asterisk/sounds/ivr-greeting.wav` (8 kHz, mono, 16-bit) and the IVR plays it automatically. See `asterisk/sounds/README.txt`.
+
+## Database (PostgreSQL, localhost:5432, user/db from `.env`)
+
+```bash
+docker compose exec postgres psql -U asterisk -d asterisk
+```
+
+```sql
+-- Recent calls with recordings
+SELECT calldate, src, dst, disposition, billsec, userfield, recordingfile
+FROM cdr ORDER BY id DESC LIMIT 20;
+
+-- Queue events (ENTERQUEUE, CONNECT, COMPLETECALLER/AGENT, ABANDON, ADDMEMBER, PAUSE…)
+SELECT time, callid, queuename, agent, event, data1, data2, data3
+FROM queue_log ORDER BY id DESC LIMIT 50;
+
+-- Daily per-queue stats
+SELECT * FROM queue_daily_stats ORDER BY day DESC;
+```
+
+## Useful Asterisk CLI
+
+```bash
+docker compose exec asterisk asterisk -rvvv          # interactive CLI
+docker compose exec asterisk asterisk -rx "pjsip show contacts"
+docker compose exec asterisk asterisk -rx "queue show"
+docker compose exec asterisk asterisk -rx "core show channels"
+docker compose exec asterisk asterisk -rx "dialplan reload"   # after editing extensions.conf
+docker compose restart asterisk                                 # after editing pjsip/queues/.env
+```
+
+## Smoke test (no softphones)
+
+```bash
+sh scripts/smoke-test.sh
+```
+
+The script simulates an agent login toggle, an IVR call that is answered by a simulated agent, and an IVR timeout. It then prints the CDR rows, the `queue_log` rows, and the recordings.
+
+## Layout
+
+```
+docker-compose.yml        services: postgres, asterisk
+asterisk/Dockerfile       Ubuntu 24.04 + Asterisk 20 + unixODBC/psqlODBC
+asterisk/entrypoint.sh    renders *.template with .env, starts Asterisk
+asterisk/config/          pjsip, extensions, queues, rtp, odbc, cdr, logger, modules
+asterisk/sounds/          custom prompts (mounted as sounds/custom)
+postgres/init/            cdr + queue_log schema, stats view
+recordings/               MixMonitor output (gitignored)
+```
+
+## Troubleshooting
+
+- **No audio / one-way audio:** `HOST_IP` must be your Mac's current LAN IP. RTP uses UDP 10000–10020 (about 10 concurrent calls). To raise the limit, widen the range in both `rtp.conf` and `docker-compose.yml`.
+- **Softphone won't register:** check the password in `.env`, then run `pjsip show endpoints`. Also allow incoming connections for Docker in the macOS firewall.
+- **Port 5060 in use:** another SIP app is running on the Mac. Quit it, or change the published port.
