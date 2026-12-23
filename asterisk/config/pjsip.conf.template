@@ -22,6 +22,20 @@ bind = 0.0.0.0:5060
 external_media_address = ${HOST_IP}
 external_signaling_address = ${HOST_IP}
 
+[transport-ws]
+type = transport
+protocol = ws
+bind = 0.0.0.0
+external_media_address = ${HOST_IP}
+external_signaling_address = ${HOST_IP}
+
+[transport-wss]
+type = transport
+protocol = wss
+bind = 0.0.0.0
+external_media_address = ${HOST_IP}
+external_signaling_address = ${HOST_IP}
+
 ; ---------- Templates ----------
 [endpoint-base](!)
 type = endpoint
@@ -36,6 +50,12 @@ dtmf_mode = rfc4733
 language = en
 device_state_busy_at = 1
 
+[endpoint-webrtc](!,endpoint-base)
+webrtc = yes
+disallow = all
+allow = opus,ulaw,alaw
+dtls_auto_generate_cert = yes
+
 [auth-base](!)
 type = auth
 auth_type = userpass
@@ -47,7 +67,7 @@ remove_existing = yes
 qualify_frequency = 30
 
 ; ---------- Agents ----------
-[1001](endpoint-base)
+[1001](endpoint-webrtc)
 auth = 1001
 aors = 1001
 callerid = "Agent 1001" <1001>
@@ -56,7 +76,7 @@ username = 1001
 password = ${SIP_PASSWORD_1001}
 [1001](aor-base)
 
-[1002](endpoint-base)
+[1002](endpoint-webrtc)
 auth = 1002
 aors = 1002
 callerid = "Agent 1002" <1002>
@@ -65,7 +85,7 @@ username = 1002
 password = ${SIP_PASSWORD_1002}
 [1002](aor-base)
 
-[1003](endpoint-base)
+[1003](endpoint-webrtc)
 auth = 1003
 aors = 1003
 callerid = "Agent 1003" <1003>
@@ -74,8 +94,18 @@ username = 1003
 password = ${SIP_PASSWORD_1003}
 [1003](aor-base)
 
+; ---------- WebRTC Agent (WS / WSS) ----------
+[1004](endpoint-webrtc)
+auth = 1004
+aors = 1004
+callerid = "WebRTC Agent 1004" <1004>
+[1004](auth-base)
+username = 1004
+password = ${SIP_PASSWORD_1004}
+[1004](aor-base)
+
 ; ---------- Test caller ----------
-[2001](endpoint-base)
+[2001](endpoint-webrtc)
 auth = 2001
 aors = 2001
 callerid = "Test Caller" <2001>

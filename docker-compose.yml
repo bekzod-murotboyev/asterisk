@@ -41,16 +41,20 @@ services:
     ports:
       - "5060:5060/udp"
       - "5060:5060/tcp"
+      - "8088:8088/tcp"
+      - "8089:8089/tcp"
       - "10000-10020:10000-10020/udp"
     volumes:
       - ./asterisk/config:/etc/asterisk-src:ro
       - ./recordings:/var/spool/asterisk/monitor
       - ./asterisk/sounds:/usr/share/asterisk/sounds/custom:ro
+      - asterisk_keys:/etc/asterisk/keys
     networks:
       - aterisk_net
 
 volumes:
   postgres_data:
+  asterisk_keys:
 
 networks:
   aterisk_net:

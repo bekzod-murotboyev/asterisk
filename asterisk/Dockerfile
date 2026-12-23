@@ -10,6 +10,7 @@ RUN apt-get update \
       unixodbc \
       odbc-postgresql \
       gettext-base \
+      openssl \
       postgresql-client \
       ca-certificates \
       tzdata \
@@ -24,6 +25,6 @@ COPY odbc/odbc.ini.template /etc/odbc.ini.template
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-EXPOSE 5060/udp 5060/tcp 10000-10020/udp
+EXPOSE 5060/udp 5060/tcp 8088/tcp 8089/tcp 10000-10020/udp
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

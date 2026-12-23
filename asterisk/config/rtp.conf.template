@@ -1,0 +1,10 @@
+[general]
+; Must match the UDP range published in docker-compose.yml
+rtpstart = 10000
+rtpend   = 10020
+strictrtp = no
+icesupport = yes
+
+[ice_host_candidates]
+; Map container bridge IP to HOST_IP so LAN WebRTC clients can reach RTP
+${CONTAINER_IP} => ${HOST_IP}
