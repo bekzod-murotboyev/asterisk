@@ -28,6 +28,7 @@ services:
       context: ./asterisk
     image: asterisk:latest
     container_name: asterisk
+    hostname: asterisk
     restart: unless-stopped
     depends_on:
       postgres:

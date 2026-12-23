@@ -14,6 +14,7 @@ RUN apt-get update \
       postgresql-client \
       ca-certificates \
       tzdata \
+      sox \
  && rm -rf /var/lib/apt/lists/*
 
 # Register the PostgreSQL Unicode ODBC driver (path differs between arm64/amd64)
@@ -23,7 +24,8 @@ RUN DRV="$(find /usr/lib -name psqlodbcw.so | head -n1)" \
 
 COPY odbc/odbc.ini.template /etc/odbc.ini.template
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY mix-stereo.sh /usr/local/bin/mix-stereo.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/mix-stereo.sh
 
 EXPOSE 5060/udp 5060/tcp 8088/tcp 8089/tcp 10000-10020/udp
 

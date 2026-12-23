@@ -43,13 +43,13 @@ Queues use the `rrmemory` strategy with a 20 s ring timeout, 10 s wrap-up, and M
 
 ## Call recordings
 
-Calls through the queues (and direct internal calls) are recorded with MixMonitor, starting when the call is bridged:
+Calls through the queues (and direct internal calls) are recorded in **stereo** (8 kHz, 16-bit PCM WAV; **Left = caller**, **Right = agent/callee**) using `MixMonitor`, starting when the call is bridged:
 
 ```
 recordings/YYYY/MM/DD/<queue|internal>-HHMMSS-<callerid>-<uniqueid>.wav
 ```
 
-The relative path is saved in `cdr.recordingfile`.
+On hangup, `/usr/local/bin/mix-stereo.sh` merges the caller (`-in.wav`) and agent (`-out.wav`) legs with `sox -M`, atomically replaces the `.wav` file, and removes the temporary leg files (falling back to mono if merging fails). The relative path is saved in `cdr.recordingfile`.
 
 ## Custom IVR greeting
 
@@ -97,8 +97,9 @@ The script simulates an agent login toggle, an IVR call that is answered by a si
 
 ```
 docker-compose.yml        services: postgres, asterisk
-asterisk/Dockerfile       Ubuntu 24.04 + Asterisk 20 + unixODBC/psqlODBC
+asterisk/Dockerfile       Ubuntu 24.04 + Asterisk 20 + unixODBC/psqlODBC + sox
 asterisk/entrypoint.sh    renders *.template with .env, starts Asterisk
+asterisk/mix-stereo.sh    merges MixMonitor caller/agent legs into stereo WAV
 asterisk/config/          pjsip, extensions, queues, rtp, odbc, cdr, logger, modules
 asterisk/sounds/          custom prompts (mounted as sounds/custom)
 postgres/init/            cdr + queue_log schema, stats view
