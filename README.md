@@ -55,7 +55,9 @@ On hangup, `/usr/local/bin/mix-stereo.sh` merges the caller (`-in.wav`) and agen
 
 Put `asterisk/sounds/ivr-greeting.wav` (8 kHz, mono, 16-bit) and the IVR plays it automatically. See `asterisk/sounds/README.txt`.
 
-## Database (PostgreSQL, localhost:5432, user/db from `.env`)
+## Database (PostgreSQL, `localhost:${POSTGRES_PORT}` — default `5432`, user/db from `.env`)
+
+Set `POSTGRES_PORT` in `.env` and run `docker compose up -d` to change both the host-published port and the internal PostgreSQL / Asterisk ODBC port.
 
 ```bash
 docker compose exec postgres psql -U asterisk -d asterisk
