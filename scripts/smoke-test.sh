@@ -1,9 +1,41 @@
 #!/bin/sh
 # End-to-end smoke test (no softphones needed). Run from project root.
-set -u
-DC="docker-compose"
+set -eu
+if docker compose version >/dev/null 2>&1; then
+  DC="docker compose"
+else
+  DC="docker-compose"
+fi
 ax() { $DC exec -T asterisk asterisk -rx "$1"; }
 psqlq() { $DC exec -T postgres psql -U asterisk -d asterisk -c "$1"; }
+psqlv() { $DC exec -T postgres psql -U asterisk -d asterisk -tAc "$1"; }
+
+echo "### Verify PJSIP PostgreSQL ARA (dynamic extension CRUD, no reload)"
+psqlv "SELECT upsert_extension('1099', 'testpass', 'Smoke WebRTC', TRUE);" >/dev/null
+psqlv "SELECT upsert_extension('1098', 'testpass', 'Smoke SIP', FALSE);" >/dev/null
+
+EP_WEBRTC=$(ax "pjsip show endpoint 1099")
+echo "$EP_WEBRTC" | grep -q "media_encryption.*: dtls" || { echo "ERROR: 1099 not visible as WebRTC endpoint in Asterisk" >&2; exit 1; }
+EP_SIP=$(ax "pjsip show endpoint 1098")
+echo "$EP_SIP" | grep -q "media_encryption.*: no" || { echo "ERROR: 1098 not visible as standard SIP endpoint in Asterisk" >&2; exit 1; }
+ax "pjsip show auth 1099" | grep -q "auth_type.*: md5" || { echo "ERROR: 1099 auth is not md5" >&2; exit 1; }
+ax "pjsip show aor 1099" | grep -q "max_contacts.*: 1" || { echo "ERROR: 1099 AOR not visible in Asterisk" >&2; exit 1; }
+
+PLAIN_CHECK=$(psqlv "SELECT count(*) FROM ps_auths WHERE id IN ('1099','1098') AND (auth_type != 'md5' OR password IS NOT NULL OR md5_cred IS NULL);")
+if [ "$PLAIN_CHECK" != "0" ]; then
+  echo "ERROR: expected MD5-only credentials in ps_auths" >&2
+  exit 1
+fi
+
+psqlq "SELECT id, callerid, webrtc, codecs, auth_type, registered FROM v_extensions WHERE id IN ('1099','1098') ORDER BY id;"
+
+psqlv "SELECT delete_extension('1099');" >/dev/null
+psqlv "SELECT delete_extension('1098');" >/dev/null
+if ax "pjsip show endpoint 1099" | grep -q "Endpoint:  1099"; then
+  echo "ERROR: 1099 still visible in Asterisk after delete_extension" >&2
+  exit 1
+fi
+echo "ARA PJSIP CRUD verified OK."
 
 echo "### Build runtime-only test dialplan"
 ax 'dialplan add extension 9999,1,Answer() into test-agent replace'

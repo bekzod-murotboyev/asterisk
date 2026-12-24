@@ -16,10 +16,11 @@ docker compose logs -f asterisk   # live Asterisk console output
 
 ## Extensions & feature codes
 
+SIP extensions are managed **dynamically in PostgreSQL** via Asterisk Realtime Architecture (ARA) — changes take effect immediately with no Asterisk reload or restart. Any provisioned numeric extension can be dialed directly from `[from-internal]`.
+
 | Number | What |
 |---|---|
-| 1001, 1002, 1003 | Agents (SIP accounts) |
-| 2001 | Test caller (SIP account) |
+| `<ext>` | Dynamic SIP / WebRTC extensions provisioned in PostgreSQL |
 | 5000 | Inbound IVR: press **1** for Sales, **2** for Support |
 | 6001 / 6002 | Sales / Support queue (direct) |
 | `*43` | Echo test (check two-way audio) |
@@ -29,17 +30,45 @@ docker compose logs -f asterisk   # live Asterisk console output
 
 Queues use the `rrmemory` strategy with a 20 s ring timeout, 10 s wrap-up, and Music on Hold. Dynamic members persist across restarts.
 
-## Softphone setup (Zoiper, Linphone, MicroSIP, Groundwire…)
+## Managing extensions dynamically (PostgreSQL ARA & ARI)
+
+The database starts with no pre-provisioned SIP accounts. External apps can manage extensions either:
+- **Directly in PostgreSQL** using the SQL helpers below (or writing to `ps_aors`, `ps_auths`, `ps_endpoints`), or
+- **Over HTTP/REST via ARI** — see [docs/ari-extensions.md](docs/ari-extensions.md) for full `curl` examples covering extension CRUD, live endpoint monitoring, call origination, and WebSocket events.
+
+```sql
+-- Create or update a WebRTC extension (default: webrtc=true, opus/ulaw/alaw, DTLS)
+SELECT upsert_extension('1001', 'agent1001pass', 'Agent 1001');
+
+-- Create or update a standard UDP/TCP SIP softphone extension (webrtc=false, ulaw/alaw/gsm)
+SELECT upsert_extension('1002', 'agent1002pass', 'Agent 1002', FALSE);
+
+-- Or pass a pre-computed MD5 digest (md5('1003:asterisk:secret')) without sending plaintext to SQL
+SELECT upsert_extension('1003', NULL, 'Agent 1003', TRUE, 1, 'asterisk', 'from-internal', '<32-char-md5>');
+
+-- List extensions and live registration status (from ps_contacts)
+SELECT * FROM v_extensions;
+
+-- Remove an extension and its active contacts
+SELECT delete_extension('1001');
+```
+
+> **Upgrading an existing database volume:** PostgreSQL only runs `postgres/init/*.sql` on a fresh volume. To apply the ARA schema to an existing container without wiping `cdr` / `queue_log`:
+> ```bash
+> docker compose exec -T postgres psql -U asterisk -d asterisk < postgres/init/02-pjsip-realtime.sql
+> ```
+
+## Softphone / WebRTC setup (Zoiper, Linphone, MicroSIP, SIP.js…)
 
 | Field | Value |
 |---|---|
-| Domain / Server | `HOST_IP` (e.g. `100.68.1.149`), port `5060` |
-| Username / Auth ID | `1001` (or 1002, 1003, 2001) |
-| Password | `SIP_PASSWORD_xxxx` from `.env` |
-| Transport | UDP (TCP also available) |
-| Codecs | G.711 µ-law / A-law |
+| Domain / Server | `HOST_IP` (e.g. `100.68.1.149`), port `5060` (UDP/TCP) or `8088`/`8089` (WS/WSS) |
+| Username / Auth ID | Extension ID created in PostgreSQL (e.g. `1001`) |
+| Password | Password passed to `upsert_extension(...)` |
+| Transport | UDP/TCP (set `p_webrtc => FALSE`) or WS/WSS (set `p_webrtc => TRUE`) |
+| Codecs | WebRTC: Opus / G.711; Standard SIP: G.711 µ-law / A-law / GSM |
 
-**Try it:** register `1001` and `2001`. From `1001`, dial `*43` (echo), then `*45` (log in). From `2001`, dial `5000` and press `1`. `1001` rings.
+**Try it:** create `1001` and `2001` via `upsert_extension(...)`, register both clients, dial `*43` (echo) and `*45` (log in) from `1001`, then dial `5000` and press `1` from `2001`. `1001` rings.
 
 ## Call recordings
 

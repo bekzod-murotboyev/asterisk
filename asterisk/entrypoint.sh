@@ -8,9 +8,11 @@ set -e
 
 export CONTAINER_IP="$(hostname -i | awk '{print $1}')"
 export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
-export SIP_PASSWORD_1004="${SIP_PASSWORD_1004:-agent1004pass}"
+export ARI_USER="${ARI_USER:-asterisk}"
+export ARI_PASSWORD="${ARI_PASSWORD:-change_me_ari}"
+export ARI_ALLOWED_ORIGINS="${ARI_ALLOWED_ORIGINS:-*}"
 
-VARS='${HOST_IP} ${CONTAINER_IP} ${POSTGRES_DB} ${POSTGRES_USER} ${POSTGRES_PASSWORD} ${POSTGRES_PORT} ${SIP_PASSWORD_1001} ${SIP_PASSWORD_1002} ${SIP_PASSWORD_1003} ${SIP_PASSWORD_1004} ${SIP_PASSWORD_2001}'
+VARS='${HOST_IP} ${CONTAINER_IP} ${POSTGRES_DB} ${POSTGRES_USER} ${POSTGRES_PASSWORD} ${POSTGRES_PORT} ${ARI_USER} ${ARI_PASSWORD} ${ARI_ALLOWED_ORIGINS}'
 
 # Overlay our configs on top of the distro defaults
 cp /etc/asterisk-src/*.conf /etc/asterisk/

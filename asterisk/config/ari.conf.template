@@ -1,0 +1,12 @@
+; Rendered by entrypoint.sh with values from .env
+; Enables the Asterisk REST Interface (ARI) on HTTP :8088 and HTTPS/WSS :8089.
+
+[general]
+enabled = yes
+pretty = yes
+allowed_origins = ${ARI_ALLOWED_ORIGINS}
+
+[${ARI_USER}]
+type = user
+read_only = no
+password = ${ARI_PASSWORD}
